@@ -1,111 +1,62 @@
-# Deploying and Configuring an Azure Basic Load Balancer with Backend Pool and Availability Set
+# Load Balancing Two IIS Servers with an Azure Load Balancer
 
-Comprehensive documentation detailing the deployment of an Azure Basic/Standard Load Balancer (`BasicLB`) in the East US region configured with a public frontend IP, backend address pool, health probe, and load-balancing rules. The setup distributes incoming Layer 4 HTTP/TCP traffic across two Windows Server virtual machines (`vm1` and `vm2`) protected by Network Security Groups and organized within an Availability Set.
+## Objective
 
----
+Deploy an Azure Load Balancer with a public frontend IP, backend pool, health probe, and load-balancing rule across two Windows virtual machines in an availability set, then validate traffic reaching both backend servers.
 
-## 1. Architecture & Provisioned Resources
+## Resources Created
 
-### Core Infrastructure Topology
+- Load balancer `BasicLB`, Standard tier, East US
+- Frontend public IP address `myPublicIP`, `52.226.101.245`
+- Virtual network `net1` with address space `10.1.0.0/16`
+- Subnet `myBackendpool` with address prefix `10.1.0.0/24`
+- Availability set `AvailabilitySet`, 2 fault domains and 2 update domains
+- Windows virtual machines `vm1` and `vm2`, Standard B2s
 
-| Resource Type | Resource Name | Specification / Tier | Region / Location |
-| :--- | :--- | :--- | :--- |
-| **Load Balancer** | `BasicLB` | Standard Tier, Regional | East US |
-| **Frontend Public IP** | `myPublicIP` | Static Standard IPv4 (`52.226.101.245`) | East US |
-| **Virtual Network** | `net1` | Address Space: `10.1.0.0/16` | East US |
-| **Subnet** | `myBackendpool` | Address Prefix: `10.1.0.0/24` | East US |
-| **Availability Set** | `AvailabilitySet` | Aligned (Fault Domains: 2, Update Domains: 2) | East US |
-| **Virtual Machine 1** | `vm1` | Standard B2s, Windows Server 2025 Datacenter | East US |
-| **Virtual Machine 2** | `vm2` | Standard B2s, Windows Server 2019 Datacenter | East US |
+![Resource group resources](images/01-resource-group-resources.png)
 
----
+## Implementation
 
-### Provisioned Environment Validation
+### 1. Review the virtual network
 
-![Resource Group Inventory](images/resources.png)
+Reviewed `net1` and the `myBackendpool` subnet hosting the backend virtual machines.
 
-*Resource group overview confirming the successful provisioning of the Load Balancer, public IP, virtual network, virtual machines, and availability set.*
+![Virtual network overview](images/02-virtual-network-overview.png)
 
----
+### 2. Deploy the load balancer
 
-## 2. Step-by-Step Implementation
+Configured `BasicLB` with frontend public IP address `52.226.101.245`, backend pool `myBackendPool` with 2 virtual machines, load-balancing rule `LBRule` on TCP port 80, and health probe `Probe` on TCP port 80.
 
-### Step 1: Inspect Virtual Network Configuration
+![Load balancer overview](images/03-load-balancer-overview.png)
 
-Reviewed the core virtual network (`net1`) layout and backend subnet configuration designed to host the backend compute instances.
+### 3. Install IIS on the backend virtual machines
 
-* **Virtual Network:** `net1`
-* **Address Space:** `10.1.0.0/16`
-* **Subnet:** `myBackendpool` (`10.1.0.0/24`)
+Connected to `vm1` and `vm2` over Remote Desktop and installed the Web Server (IIS) role so both machines could answer HTTP requests.
 
-![Virtual Network Overview](images/net1.png)
+![Test IIS on VM1](images/04-test-iis-vm1.png)
 
-*Reviewing essentials and parameters for virtual network net1.*
+![Test IIS on VM2](images/05-test-iis-vm2.png)
 
----
+### 4. Verify the backend virtual machines
 
-### Step 2: Deploy and Verify Load Balancer
+Reviewed both virtual machines in the portal. `vm1` used private IP address `10.1.0.4` and `vm2` used private IP address `10.1.0.5`.
 
-Inspected the deployed Load Balancer (`BasicLB`) configuration, confirming its frontend public IP association, backend address pool membership, and health probe settings.
+![VM1 overview](images/06-vm1-overview.png)
 
-* **Load Balancer Name:** `BasicLB`
-* **Frontend Public IP:** `52.226.101.245` (`myPublicIP`)
-* **Backend Pool:** `myBackendPool` (2 virtual machines)
-* **Load Balancing Rule:** `LBRule` (TCP Port 80)
-* **Health Probe:** `Probe` (TCP Port 80)
+![VM2 overview](images/07-vm2-overview.png)
 
-![Load Balancer Overview](images/lb.png)
+## Validation
 
-*Reviewing Load Balancer essentials, backend pool membership, and routing rules.*
+Browsed to `http://52.226.101.245/default.html` through the load balancer frontend. Requests were served by both backend machines, returning the Machine 1 and Machine 2 pages and confirming load-balanced traffic distribution.
 
----
+![Validate load balancer Machine 1](images/08-validate-load-balancer-machine1.png)
 
-### Step 3: Install Internet Information Services on Backend VMs
+![Validate load balancer Machine 2](images/09-validate-load-balancer-machine2.png)
 
-Established Remote Desktop connections to `vm1` and `vm2` to install the Web Server (IIS) role components, enabling them to serve HTTP responses.
+## Key Learnings
 
-* **Target Instances:** `vm1` and `vm2`
-* **Role Installed:** Web Server (IIS)
-* **Status:** Running and responsive
-
-![Test IIS on VM1](images/test-iis-vm1.png)
-
-*Local validation of the default IIS landing page on vm1.*
-
-![Test IIS on VM2](images/test-iis-vm2.png)
-
-*Local validation of the default IIS landing page on vm2.*
-
----
-
-### Step 4: Verify Backend Virtual Machine Properties
-
-Inspected the compute and networking properties for both virtual machines to confirm proper IP allocations and network interface bindings.
-
-* **Virtual Machine 1:** `vm1` bound to private IP `10.1.0.4` and public IP `57.162.155.57`.
-* **Virtual Machine 2:** `vm2` bound to private IP `10.1.0.5` and public IP `74.151.178.251`.
-
-![Virtual Machine 1 Overview](images/vm1.png)
-
-*Inspecting properties, private/public IP bindings, and network settings for vm1.*
-
-![Virtual Machine 2 Overview](images/vm2.png)
-
-*Inspecting properties, private/public IP bindings, and network settings for vm2.*
-
----
-
-### Step 5: Validate Load Balanced Traffic Distribution
-
-Tested incoming HTTP traffic sent to the Load Balancer's public frontend IP (`52.226.101.245`) to confirm that requests successfully hit the backend pool and rotate between `vm1` and `vm2`.
-
-* **Frontend Target:** `http://52.226.101.245/default.html`
-* **Validation Result:** Traffic successfully load-balanced across both backend nodes.
-
-![Validate Load Balancer Traffic - Machine 1](images/validation-lb-machine1.png)
-
-*Browser request routed by the Load Balancer to Machine 1.*
-
-![Validate Load Balancer Traffic - Machine 2](images/validation-lb-machine2.png)
-
-*Browser request routed by the Load Balancer to Machine 2.*
+- Azure Load Balancer frontend IP configuration
+- Backend pools, health probes, and load-balancing rules
+- Availability sets for backend virtual machines
+- Installing IIS for HTTP backend testing
+- Validating Layer 4 traffic distribution
